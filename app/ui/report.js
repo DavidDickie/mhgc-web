@@ -115,7 +115,7 @@ export function renderReport(box) {
   const st = r.stats || {};
   box.append(section("stats", "Statistics and ranks", null, el("div", {},
     st.unranked ? el("p", { class: "warnc", id: "unrankedNote" }, `Victory points: ${st.vp ?? "–"} (host, unranked). As host of a multi-player game your race can't win and earns no ranking VP; it is not ranked, and the others rank as if it weren't there.`)
-      : el("p", {}, `Victory points: ${st.vp ?? "–"} of ${st.vp_needed ?? v.game.vp_to_win}. Ranks are among all races, computer empires included (1 = first or tied).`),
+      : el("p", {}, `Victory points: ${st.vp ?? "–"} of ${v.game.vp_to_win ?? st.vp_needed}. Ranks are among all races, computer empires included (1 = first or tied).`),
     el("div", { class: "tbl-wrap" }, el("table", { class: "tbl" },
       el("thead", {}, el("tr", {}, el("th", { scope: "col" }, "Stat"), el("th", { scope: "col", class: "num" }, "Value"), el("th", { scope: "col", class: "num" }, "Rank"))),
       el("tbody", {}, Object.entries(st.values || {}).map(([k, val]) => el("tr", {}, el("td", { title: STAT_LABEL[k] || k }, `${k} `, el("span", { class: "dim" }, STAT_LABEL[k] || "")), el("td", { class: "num" }, fmt(val, 2)), el("td", { class: "num" }, st.ranks && st.ranks[k] !== undefined ? st.ranks[k] : "–")))))),
@@ -190,7 +190,7 @@ function digest(v) {
   return el("div", { class: "digest" },
     tile("EU stockpile", fmt(r.economy.eu), de("eu"), "Energy units in the stockpile"),
     tile("IU depot", fmt(r.economy.iu_depot), de("iu_depot"), "Industrial units in the supply depot"),
-    tile("VP", `${r.stats.vp ?? e.vp}/${r.stats.vp_needed ?? v.game.vp_to_win}`, prev ? (r.stats.vp - prev.vp) : null, "Victory points"),
+    tile("VP", `${r.stats.vp ?? e.vp}/${v.game.vp_to_win ?? r.stats.vp_needed}`, prev ? (r.stats.vp - prev.vp) : null, "Victory points"),
     tile("Systems", fmt(cur.SYS), dv("SYS", cur.SYS)),
     tile("Population", fmt(cur.POP, 1), dv("POP", cur.POP)),
     tile("NNP", fmt(cur.NNP), dv("NNP", cur.NNP), STAT_LABEL.NNP),

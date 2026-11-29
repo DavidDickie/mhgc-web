@@ -4,7 +4,7 @@
 // A page plays exactly one race (or the host login); switching loads the page afresh, so nothing
 // of one race's view is ever kept while showing another.
 "use strict";
-import { S, api, el, clear, $, toast, confirmBox, seatFor, racesFor, forgetSeat, byName } from "./core.js";
+import { S, api, el, clear, $, toast, confirmBox, seatFor, racesFor, forgetSeat, byName, emit } from "./core.js";
 import { exportGame } from "./final.js";
 import { openGame } from "./lobby.js";
 
@@ -25,6 +25,20 @@ export function initAccount() {
   $("viewAsPick").addEventListener("change", e => switchTo(S.gid, 0, Number(e.target.value)));
   $("pwCancel").addEventListener("click", () => { $("pwDlg").close(); });
   $("pwDlg").addEventListener("cancel", e => { if (["must", "hostmust"].includes($("pwDlg").dataset.mode)) e.preventDefault(); });
+  $("vpForm").addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const vp = Number($("vpInput").value);
+    $("vpErr").textContent = "";
+    if (!Number.isInteger(vp) || vp < 50 || vp > 250) { $("vpErr").textContent = "The win target must be a whole number from 50 to 250."; return; }
+    try {
+      const res = await api(`/api/games/${S.gid}/host/vp-target`, { gid: S.gid, body: { vp } });
+      S.summary = res.game;
+      if (S.currentView && S.currentView.game.turn === res.game.turn) S.currentView.game.vp_to_win = res.vp_to_win;
+      toast(res.changed ? `The win target is now ${res.vp_to_win} VP, from the next turn.` : `The win target is already ${res.vp_to_win} VP.`, "good", 6000);
+      emit("refreshSummary");
+      await openHostControls();
+    } catch (e) { $("vpErr").textContent = e.message; }
+  });
   $("resetCancel").addEventListener("click", () => { $("resetForm").hidden = true; });
   $("resetForm").addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -169,6 +183,10 @@ export async function openHostControls() {
     return el("div", { class: "host-race" }, el("span", { class: "who" }, el("b", {}, r.race), ` · ${r.kind === "dead" ? "out of the game" : r.human ? (r.open ? "open human seat" : `${r.player}${mine ? " (you)" : ""}`) : "computer"}`), acts);
   });
   clear($("hostRaces"), rows);
+  // the win target (W-33): changeable while the game runs
+  const vf = $("vpForm");
+  vf.hidden = !!g.finished;
+  if (document.activeElement !== $("vpInput")) $("vpInput").value = g.vp_to_win || "";
   $("resetForm").hidden = true;
   if (!dlg.open) dlg.showModal();
 }

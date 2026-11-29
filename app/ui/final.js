@@ -103,7 +103,7 @@ function render() {
   const held = seat && (seat.seat === 0 || g.seats.some(s => s.seat === seat.seat && !s.open));
   const head = el("div", { class: "final-head row-between" },
     el("div", {}, el("h2", { id: "finalH" }, "Final standings"),
-      el("p", { class: "hint" }, `${g.name} · ${g.size} empires · ${data.turns.length - 1} turns${winner ? ` · ♛ the ${winner.name} won` : ""}`)),
+      el("p", { class: "hint" }, `${g.name} · ${g.size} empires · ${data.turns.length - 1} turns${data.vp_to_win ? ` · first to ${data.vp_to_win} VP` : ""}${winner ? ` · ♛ the ${winner.name} won` : ""}`)),
     el("div", { class: "row gap" },
       held ? exportButton(gidOpen) : null,
       el("button", { type: "button", class: "ghost", onclick: () => dlg.close() }, "Close")));

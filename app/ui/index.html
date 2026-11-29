@@ -208,6 +208,12 @@
   <div class="form">
     <div class="row-between"><h2 id="hostH">Host controls</h2><button type="button" class="ghost small" data-close>Close</button></div>
     <p class="hint">Everyone sees a notice in the chat when you reset a password or change who plays a race. Every host action is kept in the host audit log, which the export includes.</p>
+    <form id="vpForm" class="form sub-form">
+      <h3>Win target</h3>
+      <p class="hint" id="vpHint">The first race to this many victory points wins. A change applies from the next turn; it must be above the leader's VP. Everyone sees a notice.</p>
+      <div class="row-end gap"><label>Win target (VP) <input name="vp" id="vpInput" type="number" min="50" max="250" step="1" required></label><button type="submit" class="primary" id="vpSave">Save</button></div>
+      <p class="err" id="vpErr" role="alert"></p>
+    </form>
     <div id="hostRaces" class="host-races"></div>
     <form id="resetForm" class="form sub-form" hidden>
       <h3 id="resetH">Reset password</h3>

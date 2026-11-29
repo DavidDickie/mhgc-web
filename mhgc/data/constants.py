@@ -146,6 +146,7 @@ CD_ROM_START_TURN = 6
 # --- Victory (rules:197-220) -----------------------------------------------------------------
 VICTORY_POINTS = 100                 # the rules' target, for new games (Dave 2026-11-22, G-28; G-26 had 90)
 LEGACY_VICTORY_POINTS = 90           # saves without GameState.vp_to_win: they played to 90 under G-26
+VP_TARGET_MIN, VP_TARGET_MAX = 50, 250   # what the host may change a running game's target to (W-33)
 VP_PER_SYSTEM = 2
 VP_STAT_BONUS = {1: 2, 2: 1}
 VP_STATS = ("WAR", "NWR", "STP", "POP", "HAP", "PRD", "CTS", "GWR", "TEC")

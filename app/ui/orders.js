@@ -2,7 +2,7 @@
 // "Check orders", submit / withdraw, and the classic text pane for veterans.
 "use strict";
 import { S, BOARD, fleetSpeed, api, el, clear, $, toast, emit, on, canOrder, isHistory, confirmBox, ApiError, seatName, shipClass, troopName, techName, xy, giftableRaces, NOT_AT_WAR_CODES, byName } from "./core.js";
-import { knownSystems, ownFleets, findOwnFleet, placeName, draftShipCount } from "./world.js";
+import { knownSystems, ownFleets, findOwnFleet, placeName, draftShipCount, effectiveFleet } from "./world.js";
 import { helpFor } from "./help.js";
 
 let mapRef = null;
@@ -164,8 +164,12 @@ export async function submitTurn() {
 
 // ---------------------------------------------------------------- pickers from the view
 function ownShipOptions(filter) {
-  return S.view.ships.filter(filter || (() => true)).sort((a, b) => a.number - b.number).map(s =>
-    [s.number, `${s.number} ${s.class} @${placeName(s.x, s.y)}${s.fleet ? ` [${s.fleet}]` : ""}`]);
+  // fleet membership as the draft leaves it (AF / LF / MGF act at once, G-20 / G-27), the same
+  // count the fleet pickers show: ships a drafted merge adds to a fleet can be removed from it
+  return S.view.ships.filter(filter || (() => true)).sort((a, b) => a.number - b.number).map(s => {
+    const f = effectiveFleet(s);
+    return [s.number, `${s.number} ${s.class} @${placeName(s.x, s.y)}${f ? ` [${f}]` : ""}`];
+  });
 }
 function techOptions(code, argName) {
   const have = new Set(S.view.empire.techs);
@@ -304,7 +308,7 @@ function buildField(entry, a, values) {
   } else if (a.kind === "ints") {
     const chosen = new Set((val || []).map(Number));
     const fleetName = values.fleet;
-    const filt = code === "LF" && fleetName ? s => s.fleet === fleetName : code === "AF" ? s => s.fleet !== fleetName : null;
+    const filt = code === "LF" && fleetName ? s => effectiveFleet(s) === fleetName : code === "AF" ? s => effectiveFleet(s) !== fleetName : null;
     control = el("div", { class: "checks", id, role: "group", "aria-label": "Ships" },
       ownShipOptions(filt).map(([n, label]) => el("label", {}, el("input", { type: "checkbox", name, value: n, checked: chosen.has(n) }), label)));
   } else if (a.kind === "list") {

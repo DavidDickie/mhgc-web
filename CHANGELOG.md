@@ -4,6 +4,11 @@ The version is shown at the foot of the ☰ menu (top right), by `/api/health`, 
 export's `manifest.json` (`app_version`). It lives in `mhgc/__init__.py` (`__version__`,
 `__version_date__`) and `pyproject.toml`; bump it with every zip rebuild and add a line here.
 
+## 5.0.7 (2026-11-28)
+- W-33: the host can change a running game's win target (☰ → Host controls → Win target, 50-250 VP, above the leader's VP; from the next turn). Audited and announced in the chat. `POST /api/games/{gid}/host/vp-target`. Older games (90 VP) can be raised to 100 this way.
+- The Report, the classic report and the Final standings show the game's current target.
+- Remove ships from fleet (LF) and Add ships (AF) list fleet members as the draft leaves them, so ships a drafted Merge fleets or Add ships puts into a fleet can be removed (the fleet list said "26 ships" but offered only its 3 start-of-turn ships).
+
 ## 5.0.6 (2026-11-28)
 - B-49: `TTNPR ANY <price>` no longer crashes the turn when the price band includes the Farcaster Portal or Warp Tunnel techs (it blocked Submit and Force turn).
 

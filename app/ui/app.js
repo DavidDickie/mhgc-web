@@ -176,8 +176,12 @@ async function refreshSummary() {
   if (!stillIn(S.summary)) { loggedOut(); return; }
   const me = S.summary.seats.find(s => s.seat === (S.currentView && S.currentView.seat.seat));
   if (me) S.submitted = me.submitted;
+  // the host may change the win target mid-turn (W-33): the current turn's view follows it
+  const cv = S.currentView, tgt = S.summary.vp_to_win;
+  const vpChanged = !!(cv && tgt && cv.game.turn === S.summary.turn && cv.game.vp_to_win !== tgt);
+  if (vpChanged) cv.game.vp_to_win = tgt;
   renderTop();
-  if (activeTab === "orders") renderTab();
+  if (activeTab === "orders" || (vpChanged && S.view === cv)) renderTab();
 }
 
 // ---------------------------------------------------------------- entering a game

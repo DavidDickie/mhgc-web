@@ -467,7 +467,7 @@ def _staff(v: dict, general: Iterable[dict]) -> list[str]:
                f"    AU: {_num(prod.get('AU', 0)):>4}")
     out.extend(["", "", "VICTORY POINT  REPORT", ""])
     vp = st.get("vp", e.get("vp"))
-    need = st.get("vp_needed", v["game"].get("vp_to_win", K.VICTORY_POINTS))
+    need = v["game"].get("vp_to_win") or st.get("vp_needed", K.VICTORY_POINTS)   # the game's target (W-33)
     out.append(f"{'':16}YOU HAVE COLLECTED {_num(vp)} OUT OF {_num(need):>4} VICTORY POINTS")
     out.extend(["", "", "STATISTICS REPORT", ""])
     ranks = st.get("ranks") or {}

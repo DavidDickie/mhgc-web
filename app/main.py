@@ -672,6 +672,10 @@ class HostLogin(BaseModel):
     password: str = ""
 
 
+class VpTargetBody(BaseModel):
+    vp: int
+
+
 class Settings(BaseModel):
     chatter: Optional[str] = Field(default=None, pattern="^(off|quiet|normal)$")
 
@@ -1323,6 +1327,44 @@ def create_app(save_dir: Optional[str | Path] = None) -> FastAPI:
                 g.save_meta()
                 g.system_chat(f"The host set computer chatter to {body.chatter}.")
             return g.summary()
+
+    @app.post("/api/games/{gid}/host/vp-target")
+    def vp_target(gid: str, body: VpTargetBody, x_seat_token: Optional[str] = Header(default=None)):
+        """Host only: change a running game's win target (Dave 2026-11-28, DECISIONS W-33).
+        50-250 VP, and above every ranked race's current VP (a target at or below the leader
+        would end the game at the next turn).  Applies from the next turn's victory check; the
+        current turn's state file is rewritten (as W-29's AOMT switch), audited, and posted in
+        the game-wide chat."""
+        g = get(gid)
+        with g.lock:
+            who = host_or_403(g, x_seat_token, "change the win target")
+            if g.state.winner is not None:
+                raise HTTPException(409, "The game is over")
+            vp = body.vp
+            if not K.VP_TARGET_MIN <= vp <= K.VP_TARGET_MAX:
+                raise HTTPException(400, f"The win target must be between {K.VP_TARGET_MIN} "
+                                         f"and {K.VP_TARGET_MAX} VP")
+            old = g.state.vp_to_win
+            if vp == old:
+                return {"vp_to_win": old, "changed": False, "game": g.summary()}
+            out = set(g.handicapped())              # the host's race can't win anyway (W-28)
+            ranked = [e for e in g.state.empires.values()
+                      if e.kind in (M.HUMAN, M.NPR) and e.id not in out]
+            lead = max(ranked, key=lambda e: e.vp, default=None)
+            if lead is not None and vp <= lead.vp:
+                raise HTTPException(400, f"The win target must be above the leader's VP: the "
+                                         f"{lead.name} have {lead.vp} VP, so choose at least "
+                                         f"{lead.vp + 1}")
+            g.guard()
+            g.state.vp_to_win = vp
+            _atomic_write(g.turn_dir(g.state.turn) / "state.json", M.dumps(g.state))
+            g.history.pop(g.state.turn, None)
+            g.bump()
+            g.save_meta()
+            g.audit("vp_target", who, old=old, new=vp,
+                    leader=lead.name if lead else None, leader_vp=lead.vp if lead else None)
+            g.system_chat(f"The host changed the win target from {old} to {vp} VP.")
+            return {"vp_to_win": vp, "changed": True, "game": g.summary()}
 
     @app.get("/api/games/{gid}/version")
     def version(gid: str):
