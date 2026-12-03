@@ -4,6 +4,9 @@ The version is shown at the foot of the ☰ menu (top right), by `/api/health`, 
 export's `manifest.json` (`app_version`). It lives in `mhgc/__init__.py` (`__version__`,
 `__version_date__`) and `pyproject.toml`; bump it with every zip rebuild and add a line here.
 
+## 5.0.8 (2026-12-03)
+- W-34: the host can edit ships, fleets, systems and a race's technologies (☰ → Host controls → Edit ships and systems): pick any race (or Unowned and Rebels), then a system (pop, IU/AU stockpiles, infrastructure, artifacts), a ship (square, pop/IU/AU aboard within its cargo points), a fleet (square) or the race's technologies. Applies to the current turn at once; audited with old and new values; a chat notice without details unless "Post a notice in the chat" is unticked. Coordinates are the race's own (as View as shows them). Open pages reload their view after an edit.
+
 ## 5.0.7 (2026-11-28)
 - W-33: the host can change a running game's win target (☰ → Host controls → Win target, 50-250 VP, above the leader's VP; from the next turn). Audited and announced in the chat. `POST /api/games/{gid}/host/vp-target`. Older games (90 VP) can be raised to 100 this way.
 - The Report, the classic report and the Final standings show the game's current target.

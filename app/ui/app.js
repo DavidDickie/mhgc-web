@@ -154,6 +154,7 @@ on("draft", () => { map.refresh(); renderTop(); renderInspector(); if (["orders"
 on("advice", () => { updateCheckBtn(); if (activeTab === "orders") renderTab(); });
 on("chatUpdated", () => { if (activeTab === "chat") renderTab("chat"); else if (activeTab === "diplomacy") renderTab(); updateCounts(); });
 on("refreshSummary", refreshSummary);
+on("stateEdited", () => refreshSummary());
 on("newTurn", () => reloadGame(true));
 
 // Is this page's login still good?  (A password change or host reset elsewhere logs it out.)
@@ -180,8 +181,22 @@ async function refreshSummary() {
   const cv = S.currentView, tgt = S.summary.vp_to_win;
   const vpChanged = !!(cv && tgt && cv.game.turn === S.summary.turn && cv.game.vp_to_win !== tgt);
   if (vpChanged) cv.game.vp_to_win = tgt;
+  // the host edited ships or systems in the current turn (W-34): fetch the view afresh
+  if (cv && S.summary.turn === cv.current_turn && (S.summary.state_edits || 0) !== (S.stateEdits || 0)) { await refreshView(); return; }
   renderTop();
   if (activeTab === "orders" || (vpChanged && S.view === cv)) renderTab();
+}
+
+// The current turn's view again, after a host edit (W-34); a page showing an earlier turn
+// keeps showing it.
+async function refreshView() {
+  let view;
+  try { view = await api(`/api/games/${S.gid}/view`, { gid: S.gid }); } catch { return; }
+  S.stateEdits = S.summary.state_edits || 0;
+  const showingCurrent = S.view === S.currentView;
+  S.currentView = view;
+  if (showingCurrent) S.view = view;
+  if (map && !$("game").hidden) renderAll();
 }
 
 // ---------------------------------------------------------------- entering a game
@@ -260,7 +275,7 @@ async function reloadGame(announce) {
   const keepHistory = isHistory() ? S.view.game.turn : null;
   const [summary, view] = await Promise.all([api(`/api/games/${gid}`, { gid }), api(`/api/games/${gid}/view`, { gid })]);
   if (!stillIn(summary)) { loggedOut(); return; }
-  S.summary = summary; S.currentView = view; S.view = view;
+  S.summary = summary; S.currentView = view; S.view = view; S.stateEdits = summary.state_edits || 0;
   if (view.game.board && view.game.board !== BOARD) { setBoard(view.game.board); if (map) map.resize(); }
   S.versionSeen = summary.version;
   await loadDraft();

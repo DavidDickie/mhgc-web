@@ -192,6 +192,8 @@ Non-leakage evidence:
 | `POST /api/games/{gid}/seats/{n}/computer` | host | Hand a human race to the computer (W-22). |
 | `POST /api/games/{gid}/seats/{n}/human` | host | Open a computer empire as a human seat (W-22). |
 | `POST /api/games/{gid}/host/login`, `/host/logout`, `/host/password`; `GET /host/races` | host password / host | The host login (W-23). |
+| `POST /api/games/{gid}/host/vp-target` | host | `{vp}`: change the win target (W-33). |
+| `GET /api/games/{gid}/host/edit/{race}`; `POST /host/edit/system`, `/ship`, `/fleet`, `/techs` | host | The host's editor (W-34, `mhgc/hostedit.py`): list a race's (0 = Unowned and Rebels) systems, ships, fleets and techs; edit one in the current turn. Coordinates relative to the race; `notice` (default true) posts a chat line; audited as `host_edit`. |
 | `GET /api/games/{gid}/as/{race}/view` (`orders`, `stats`, `turns`, `chat`; `POST production/preview`) | host login | View as, read-only and audited (W-23); writes under `/as/` are 403. |
 | `POST /api/games/{gid}/leave` | yes | Frees your seat and clears its password. The host role passes on if the host leaves (unless a host password exists, W-23). |
 | `DELETE /api/games/{gid}` | yes* | Drops the game. *Any seated player, or anyone if no seat is taken. |

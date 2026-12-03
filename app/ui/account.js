@@ -7,6 +7,7 @@
 import { S, api, el, clear, $, toast, confirmBox, seatFor, racesFor, forgetSeat, byName, emit } from "./core.js";
 import { exportGame } from "./final.js";
 import { openGame } from "./lobby.js";
+import { initHostEdit, renderHostEdit } from "./hostedit.js";
 
 export const gameUrl = (gid, seat, as) => `/?game=${gid}${seat !== undefined && seat !== null ? `&seat=${seat}` : ""}${as !== undefined && as !== null ? `&as=${as}` : ""}`;
 export const switchTo = (gid, seat, as) => location.assign(gameUrl(gid, seat, as));
@@ -39,6 +40,7 @@ export function initAccount() {
       await openHostControls();
     } catch (e) { $("vpErr").textContent = e.message; }
   });
+  initHostEdit();
   $("resetCancel").addEventListener("click", () => { $("resetForm").hidden = true; });
   $("resetForm").addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -189,6 +191,7 @@ export async function openHostControls() {
   if (document.activeElement !== $("vpInput")) $("vpInput").value = g.vp_to_win || "";
   $("resetForm").hidden = true;
   if (!dlg.open) dlg.showModal();
+  await renderHostEdit(races, g.finished);      // the editor (W-34)
 }
 
 function askReset(r) {

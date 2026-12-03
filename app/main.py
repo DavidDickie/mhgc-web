@@ -73,6 +73,7 @@ from mhgc.engine.turn import check_orders, initial_results, run_turn
 from mhgc.mapgen import new_game
 from mhgc.orders import Order, OrderSyntaxError, order_from_dict, parse_orders_text
 from mhgc.view import view as build_view
+from mhgc import hostedit
 from mhgc.legacy_report import legacy_report
 
 from mhgc.npr import adopt as npr_adopt
@@ -597,7 +598,9 @@ class Game:
                 "open_seats": [x["seat"] for x in seats if x["open"]],
                 "waiting_for": self.waiting_for(), "finished": st.winner is not None,
                 "winner": st.empires[st.winner].name if st.winner is not None else None,
-                "version": self.meta.get("version", 0)}
+                "version": self.meta.get("version", 0),
+                # host edits to the current turn's state so far (W-34): pages reload their view
+                "state_edits": self.meta.get("state_edits", 0)}
 
 
 # ---------------------------------------------------------------- request models
@@ -674,6 +677,43 @@ class HostLogin(BaseModel):
 
 class VpTargetBody(BaseModel):
     vp: int
+
+
+# The host's editor (W-34).  Numbers arrive as plain JSON numbers and are checked in
+# mhgc/hostedit.py, so a bad value gets a clear 400 rather than pydantic's 422.
+class EditShipBody(BaseModel):
+    race: int
+    ship: int
+    x: Optional[float] = None
+    y: Optional[float] = None
+    pop: Optional[float] = None
+    iu: Optional[float] = None
+    au: Optional[float] = None
+    notice: bool = True
+
+
+class EditFleetBody(BaseModel):
+    race: int
+    fleet: int
+    x: Optional[float] = None
+    y: Optional[float] = None
+    notice: bool = True
+
+
+class EditSystemBody(BaseModel):
+    system: int
+    pop: Optional[float] = None
+    iu: Optional[float] = None
+    au: Optional[float] = None
+    infra: Optional[float] = None
+    artifacts: Optional[list[str]] = None
+    notice: bool = True
+
+
+class EditTechsBody(BaseModel):
+    race: int
+    techs: list[int]
+    notice: bool = True
 
 
 class Settings(BaseModel):
@@ -1365,6 +1405,108 @@ def create_app(save_dir: Optional[str | Path] = None) -> FastAPI:
                     leader=lead.name if lead else None, leader_vp=lead.vp if lead else None)
             g.system_chat(f"The host changed the win target from {old} to {vp} VP.")
             return {"vp_to_win": vp, "changed": True, "game": g.summary()}
+
+    # ---- the host's editor (W-34): ships, fleets, systems and a race's technologies
+    def host_edit_begin(g: Game, token: Optional[str]) -> str:
+        who = host_or_403(g, token, "edit ships and systems")
+        if g.state.winner is not None:
+            raise HTTPException(409, "The game is over")
+        return who
+
+    def host_edit_apply(g: Game, who: str, fn, kind: str, subject: dict, notice_text: str,
+                        notice: bool) -> dict:
+        """Run one edit on the current turn's state; on a change rewrite its state file (as
+        W-33), audit it and (unless the host unticks it) post the notice."""
+        try:
+            changes, warnings = fn()
+        except hostedit.EditError as exc:
+            raise HTTPException(400, str(exc))
+        if not changes:
+            return {"changed": False, "warnings": warnings, "game": g.summary()}
+        g.guard()
+        _atomic_write(g.turn_dir(g.state.turn) / "state.json", M.dumps(g.state))
+        g.history.pop(g.state.turn, None)
+        g.meta["state_edits"] = g.meta.get("state_edits", 0) + 1
+        g.bump()
+        g.save_meta()
+        g.audit("host_edit", who, kind=kind, **subject, changes=changes, notice=notice)
+        if notice:
+            g.system_chat(notice_text)
+        return {"changed": True, "changes": changes, "warnings": warnings, "game": g.summary()}
+
+    def _race_or_404(g: Game, eid: int, allow_zero: bool = False) -> M.Empire:
+        try:
+            return hostedit._race(g.state, eid, allow_zero=allow_zero)
+        except hostedit.EditError as exc:
+            raise HTTPException(404, str(exc))
+
+    @app.get("/api/games/{gid}/host/edit/{eid}")
+    def host_edit_list(gid: str, eid: int, x_seat_token: Optional[str] = Header(default=None)):
+        """Host only: what can be edited for race `eid` (0 = Unowned and Rebels, systems only),
+        with coordinates relative to that race (as View as shows them)."""
+        g = get(gid)
+        with g.lock:
+            host_or_403(g, x_seat_token, "edit ships and systems")
+            _race_or_404(g, eid, allow_zero=True)
+            return {**hostedit.catalogue(g.state, eid), **hostedit.reference(),
+                    "finished": g.state.winner is not None, "turn": g.state.turn}
+
+    @app.post("/api/games/{gid}/host/edit/ship")
+    def host_edit_ship(gid: str, body: EditShipBody,
+                       x_seat_token: Optional[str] = Header(default=None)):
+        g = get(gid)
+        with g.lock:
+            who = host_edit_begin(g, x_seat_token)
+            e = _race_or_404(g, body.race)
+            return host_edit_apply(
+                g, who, lambda: hostedit.edit_ship(g.state, body.race, body.ship, x=body.x,
+                                                   y=body.y, pop=body.pop, iu=body.iu,
+                                                   au=body.au),
+                "ship", {"race": e.name, "seat": body.race, "ship": body.ship},
+                f"The host edited ship {body.ship} of the {e.name}.", body.notice)
+
+    @app.post("/api/games/{gid}/host/edit/fleet")
+    def host_edit_fleet(gid: str, body: EditFleetBody,
+                        x_seat_token: Optional[str] = Header(default=None)):
+        g = get(gid)
+        with g.lock:
+            who = host_edit_begin(g, x_seat_token)
+            e = _race_or_404(g, body.race)
+            f = g.state.fleets.get(body.fleet)
+            name = f.name if f is not None and f.owner == body.race else str(body.fleet)
+            return host_edit_apply(
+                g, who, lambda: hostedit.edit_fleet(g.state, body.race, body.fleet, x=body.x,
+                                                    y=body.y),
+                "fleet", {"race": e.name, "seat": body.race, "fleet": name},
+                f"The host edited fleet {name} of the {e.name}.", body.notice)
+
+    @app.post("/api/games/{gid}/host/edit/system")
+    def host_edit_system(gid: str, body: EditSystemBody,
+                         x_seat_token: Optional[str] = Header(default=None)):
+        g = get(gid)
+        with g.lock:
+            who = host_edit_begin(g, x_seat_token)
+            if not 0 <= body.system < len(g.state.systems):
+                raise HTTPException(404, "No such system")
+            s = g.state.systems[body.system]
+            return host_edit_apply(
+                g, who, lambda: hostedit.edit_system(g.state, body.system, pop=body.pop,
+                                                     iu=body.iu, au=body.au, infra=body.infra,
+                                                     artifacts=body.artifacts),
+                "system", {"system": s.name, "system_id": s.id, "owner": s.owner},
+                f"The host edited system {s.name}.", body.notice)
+
+    @app.post("/api/games/{gid}/host/edit/techs")
+    def host_edit_techs(gid: str, body: EditTechsBody,
+                        x_seat_token: Optional[str] = Header(default=None)):
+        g = get(gid)
+        with g.lock:
+            who = host_edit_begin(g, x_seat_token)
+            e = _race_or_404(g, body.race)
+            return host_edit_apply(
+                g, who, lambda: hostedit.edit_techs(g.state, body.race, body.techs),
+                "techs", {"race": e.name, "seat": body.race},
+                f"The host edited the technologies of the {e.name}.", body.notice)
 
     @app.get("/api/games/{gid}/version")
     def version(gid: str):

@@ -478,6 +478,13 @@ details.menu > summary::-webkit-details-marker { display: none; }
 .menu-items .menu-version { color: var(--muted); font-size: .75em; padding: .45em .6em .15em; border-top: 1px solid var(--line2); margin-top: .2rem; }
 .menu-items .menu-head { color: var(--muted); font-size: .8em; padding: .3em .6em 0; text-transform: uppercase; letter-spacing: .05em; }
 .viewas-banner { background: #10324a; color: #bfe3ff; border-bottom-color: #1f5f8b; }
+.edit-form .fields2 { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
+.edit-form .fields2 input[type=number] { width: 6.5em; }
+.edit-form .checks { max-height: 220px; }
+.edit-form .checks .need { color: var(--text2); font-size: .85em; }
+#editBox summary h3 { display: inline; }
+.row.wrap { flex-wrap: wrap; }
+#editWarn:empty, #editErr:empty { display: none; }
 .host-races { display: grid; gap: .3rem; max-height: 50vh; overflow: auto; }
 .host-race { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding: .25rem 0; }
 .host-race .who { flex: 1 1 12em; }

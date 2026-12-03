@@ -214,6 +214,14 @@
       <div class="row-end gap"><label>Win target (VP) <input name="vp" id="vpInput" type="number" min="50" max="250" step="1" required></label><button type="submit" class="primary" id="vpSave">Save</button></div>
       <p class="err" id="vpErr" role="alert"></p>
     </form>
+    <details id="editBox" class="sub-form">
+      <summary><h3>Edit ships and systems</h3></summary>
+      <p class="hint">Change a race's ship, fleet, system or technologies in the current turn, at once. Coordinates are the chosen race's own, as it (and View as) sees them. A moved ship or fleet stops there; a ship moved off its fleet's square leaves the fleet. Every edit goes in the host audit log.</p>
+      <div class="row gap wrap"><label>Race <select id="editRace"></select></label><label>Edit <select id="editPick"></select></label></div>
+      <form id="editForm" class="form edit-form"></form>
+      <p class="err" id="editErr" role="alert"></p>
+      <p class="hint warnc" id="editWarn"></p>
+    </details>
     <div id="hostRaces" class="host-races"></div>
     <form id="resetForm" class="form sub-form" hidden>
       <h3 id="resetH">Reset password</h3>
