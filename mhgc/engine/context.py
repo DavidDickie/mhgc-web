@@ -29,6 +29,7 @@ class SysEcon:
     prod_iu: int = 0
     prod_eu: int = 0
     eaten: int = 0
+    fed_pop: float = 0.0     # the population that ate (and produced) this turn: before growth
     purch_iu: int = 0
     sisd: int = 0
     sisd_owner: int = -1

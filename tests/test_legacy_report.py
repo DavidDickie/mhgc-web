@@ -269,3 +269,26 @@ def test_ground_forces_after_the_battle_for_participants_only():
     # R3 took no part: no battle, no ground block, nothing about the troops
     text3 = legacy_report(view(st, rd, 3))
     assert "GROUND FORCES" not in text3 and "Ogre" not in text3 and "Militia" not in text3
+
+
+def test_a_newly_claimed_system_shows_the_population_that_ate():
+    """Jeff 2026-12-15: landing 1 pop on an empty system showed "AU EATEN BY 2.000 POPULATION"
+    in the classic report: a system not owned last turn fell back to its end-of-turn population
+    (after growth).  The line must show the population that produced and ate this turn."""
+    from tests.conftest import add_ship, make_state
+    st = make_state(n_humans=1, npr=0)
+    e1 = st.system_named("E1")
+    e1.mr = e1.ar = True
+    sh = add_ship(st, 1, "T", e1.x, e1.y)
+    sh.cargo_pop, sh.cargo_iu = 1.0, 20
+    before = M.from_dict(M.to_dict(st))
+    rd = run_turn(st, {1: parse_orders(f"U {sh.number} P 1\nU {sh.number} I 20\nBI E1 1")}, npr_fn=None).to_dict()
+    rep = rd["reports"].get("1") or rd["reports"].get(1)
+    sysrows = rep["economy"]["systems"]
+    row = sysrows.get(str(e1.id)) or sysrows.get(e1.id)
+    assert row["pop"] == pytest.approx(1.0)
+    text = legacy_report(view(st, rd, 1), view(before, None, 1))
+    maint = text[text.index("MAINTENANCE LISTING"):]
+    block = maint[maint.index("SYSTEM E1"):]
+    line = next(x for x in block.splitlines() if "AU EATEN BY" in x)
+    assert "1.000 POPULATION" in line, line

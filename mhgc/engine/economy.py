@@ -194,6 +194,7 @@ def settle_happiness(ctx: TurnContext, s) -> None:
     st = ctx.state
     eat = feed_amount(s)
     ctx.econ[s.id].eaten = eat
+    ctx.econ[s.id].fed_pop = s.pop
     s.au -= eat
     _, social = leader_factors(ctx, s)
     adds = 4.0 if (s.has("EHC") and s.has("CS")) else 1.0 if s.has("EHC") else \

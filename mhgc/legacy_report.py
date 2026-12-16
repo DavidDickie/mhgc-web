@@ -319,7 +319,10 @@ def _maintenance(v: dict, prev: Optional[dict], names: _Names) -> list[str]:
         pau, piu, peu = int(p.get("au") or 0), int(p.get("iu") or 0), int(p.get("eu") or 0)
         eaten = int(p.get("eaten") or 0)
         out.append(_cols("       PRODUCTION", _signed(pau), _signed(piu), _signed(peu)))
-        pop = ps["pop"] if ps else s.get("pop", 0)
+        # the population that ate this turn (before growth); older results without it fall back to
+        # last turn's population, then this turn's (Jeff 2026-12-15: a newly claimed 1-pop system
+        # showed "AU EATEN BY 2.000 POPULATION", its end-of-turn pop after growth)
+        pop = p["pop"] if p.get("pop") is not None else ps["pop"] if ps else s.get("pop", 0)
         out.append(_cols(f"       AU EATEN BY {float(pop or 0):6.3f} POPULATION", _minus(eaten)))
         sisd = sisd_by_sys.get(s["id"], 0)
         if sisd:

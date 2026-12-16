@@ -138,7 +138,7 @@ def economy_summary(ctx: TurnContext) -> None:
                            "IU": ctx.iu_prod[e.id], "AU": ctx.au_prod[e.id]},
             "trade_eu": ctx.trade_eu[e.id], "purchases_eu": ctx.purch_eu[e.id],
             "systems": {s.id: {"au": ec.prod_au, "iu": ec.prod_iu, "eu": ec.prod_eu,
-                               "eaten": ec.eaten}
+                               "eaten": ec.eaten, "pop": round(ec.fed_pop, 3)}
                         for s in ctx.state.systems if s.owner == e.id
                         for ec in [ctx.econ[s.id]]},
         }
