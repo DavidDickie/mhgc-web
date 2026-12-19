@@ -199,6 +199,7 @@ function fleetCard(f, may) {
   const leaving = new Set(df ? members.filter(s => df.leaves.has(s.number) || (df.joins.has(s.number) && df.joins.get(s.number) !== f.name)).map(s => s.number) : []);
   const joining = !f.forming && df ? v.ships.filter(s => df.joins.get(s.number) === f.name && !f.ships.includes(s.number)) : [];
   const after = [...members.filter(s => !leaving.has(s.number)), ...joining];
+  const away = members.filter(s => !leaving.has(s.number) && (s.x !== f.x || s.y !== f.y));   // AF'd from elsewhere, catching up (W-35)
   const box = el("div", { class: `obj${focus ? " focus" : ""}${f.forming ? " forming" : ""}`, "data-fleet": f.name });
   box.append(el("h3", {}, el("span", { class: "sw", style: { background: relColor(v.empire.id) } }),
     btn(`Fleet ${f.name}`, () => emit("focus", { kind: "fleet", id: f.name }), "link"),
@@ -215,11 +216,12 @@ function fleetCard(f, may) {
     ["Attack / defence", `${atk} / ${dfn}`], ["Admiral", f.admiral], ["Ships", summarize(after.map(s => s.class))],
     joining.length ? ["Joining (draft)", joining.map(s => s.number).join(", ")] : null,
     df && df.merged && [...df.merged].some(([, b]) => b === f.name) ? ["Merging in (draft)", [...df.merged].filter(([, b]) => b === f.name).map(([a]) => `fleet ${a}`).join(", ")] : null,
-    leaving.size ? ["Leaving (draft)", [...leaving].join(", ")] : null]));
+    leaving.size ? ["Leaving (draft)", [...leaving].join(", ")] : null,
+    away.length ? ["Not with the fleet", away.map(s => `${s.number} at ${placeName(s.x, s.y)}`).join(", ")] : null]));
   box.append(draftFor(o => o.fleet === f.name || (o.code === "MGF" && o.into === f.name) || ((o.code === "CF" || o.code === "CFXY") && o.name === f.name)));
   if (focus) {
     box.append(el("ul", { class: "unit-list" }, [...members, ...joining].map(s => el("li", {}, btn([`${s.number} ${s.class}`, el("span", { class: "dim" },
-      leaving.has(s.number) ? "leaving" : joining.includes(s) ? "joining" : `${s.posture}/${s.role}${s.cargo ? " · " + cargoText(s) : ""}`)], () => emit("focus", { kind: "ship", id: s.number }))))));
+      leaving.has(s.number) ? "leaving" : joining.includes(s) ? "joining" : `${s.posture}/${s.role}${s.cargo ? " · " + cargoText(s) : ""}${s.x !== f.x || s.y !== f.y ? ` · catching up, at ${placeName(s.x, s.y)}` : ""}`)], () => emit("focus", { kind: "ship", id: s.number }))))));
     if (may) {
       const n = f.name;
       box.append(el("div", { class: "actions" },

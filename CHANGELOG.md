@@ -4,6 +4,15 @@ The version is shown at the foot of the ☰ menu (top right), by `/api/health`, 
 export's `manifest.json` (`app_version`). It lives in `mhgc/__init__.py` (`__version__`,
 `__version_date__`) and `pyproject.toml`; bump it with every zip rebuild and add a line here.
 
+## 5.0.13 (2026-12-18)
+- A-16: aggressive computer empires may run a second war fleet once their first has set out (Dave: "some warlike bots are ok"). Opportunists and builders keep one at a time. Aggressive bots take a few more systems; overall bot strength is unchanged.
+
+## 5.0.12 (2026-12-18)
+- Computer empires, after Dave's Test3 game at turn 57 (DECISIONS A-13..A-15). A-13: a war fleet stages at the best-equipped system near the front (starport, IUs) instead of the nearest one, takes transports only from nearby, builds up to 4 a turn (MassTransit once researched): launches +25%, aborted missions -28%, captures +20%. A-14: a bot that is losing a war offers peace even with the enemy's warships near, and after such a peace doesn't declare a proximity war on that race for 15 turns. A-15: a governor whose Management has fallen below 50 (it then costs output) is put on ice; new governors go to the worlds that produce most. Head to head over 80 games the new bots score +2.3 VP at 70 turns and +2.5 at 100, and win 45 games to 35.
+
+## 5.0.11 (2026-12-16)
+- W-35: a fleet's panel shows members that aren't on its square yet (a "Not with the fleet" row, and "catching up, at ..." in the ship list). AF adds a ship from anywhere and it flies to catch up. The fleet's Load and Unload now say which cargo ships are away and where, instead of "has no ships with cargo room here" (Dave: two Multirole_CS added to 3Muskatee1 from elsewhere). Rulebook "Add ships to fleet" explains it.
+
 ## 5.0.10 (2026-12-15)
 - Classic report: "AU EATEN BY n POPULATION" shows the population that produced and ate that turn (before growth). For a system claimed that turn it showed the end-of-turn population (Jeff: 1 pop landed, "2.000" shown). Production itself was right. The turn results now carry each system's `pop` at feeding.
 

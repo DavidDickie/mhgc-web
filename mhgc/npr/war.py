@@ -602,6 +602,29 @@ def _need(w, why, owner) -> float:
     return base
 
 
+STAGE_REACH = 3          # squares beyond the nearest stage a better-equipped one may be (A-13)
+
+
+def _best_stage(stages, s):
+    """The staging system for an attack on s (A-13, Dave 2026-12-18): the nearest of our systems
+    with a starport used to be taken, typically a small frontier world with a class-1 starport and
+    few IUs, so the mission's transports and troops (built there, from its own stockpile) failed
+    on IU or starport room most turns.  Now: of those within STAGE_REACH squares of the nearest,
+    the best equipped (starport class, IU stock), less a little for each square further."""
+    near = min(dist(x.x, x.y, s.x, s.y) for x in stages)
+    def score(x):
+        d = dist(x.x, x.y, s.x, s.y)
+        return min(x.starport, 5) + min(x.iu, 400) / 100.0 - 0.7 * (d - near)
+    pool = [x for x in stages if dist(x.x, x.y, s.x, s.y) <= near + STAGE_REACH]
+    return max(pool, key=lambda x: (score(x), -dist(x.x, x.y, s.x, s.y), -x.id))
+
+
+WARLIKE = ("aggressive",)   # personalities that may run a second war fleet (A-16)
+WARLIKE_MISSIONS = 2
+TRANSPORT_REACH = 3      # turns from the stage an idle transport may be to join a war fleet (A-13)
+TRANSPORT_BUILDS = 4     # assault transports a mission may build at its stage in one turn (was 2)
+
+
 def _min_move(d: int) -> int:
     """Slow ships (move 2) only join a war fleet for a short trip: the fleet moves at its slowest
     ship's speed (rules:1395)."""
@@ -628,6 +651,17 @@ def _pool(w, plan, stage, d, ramp) -> list:
             and turns_to(sh.st.move, dist(sh.x, sh.y, stage.x, stage.y)) <= reach]
 
 
+def mission_cap(w, active: list, ramp: bool) -> int:
+    """War fleets at once: the style's number after the ramp, one before.  A-16 (Dave 2026-12-18,
+    "some warlike bots are ok"): once its war fleets have all set out, an aggressive bot may
+    start gathering one more, up to WARLIKE_MISSIONS."""
+    cap = style(w.mem)["missions"] if ramp else 1
+    if ramp and w.persona.get("name") in WARLIKE and active and \
+            all(m["state"] not in ("build", "gather") for m in active):
+        cap = max(cap, min(len(active) + 1, WARLIKE_MISSIONS))
+    return cap
+
+
 def plan_missions(w, plan, rng, thr: dict) -> None:
     alive = []
     for m in w.mem["missions"]:
@@ -637,9 +671,8 @@ def plan_missions(w, plan, rng, thr: dict) -> None:
     if w.turn < 8:
         return
     ramp = ramped(w)
-    cap = style(w.mem)["missions"] if ramp else 1
     active = [m for m in alive if m["state"] != "hold"]
-    if len(active) >= cap or under_pressure(w, thr):
+    if len(active) >= mission_cap(w, active, ramp) or under_pressure(w, thr):
         return
     stages = [s for s in w.populated if s.starport > 0 and s.status == K.NORMAL]
     if not stages:
@@ -665,7 +698,7 @@ def plan_missions(w, plan, rng, thr: dict) -> None:
     for why, s in candidate_targets(w, ramp):
         if s.id in taken or str(s.id) in hard:
             continue
-        stage = min(stages, key=lambda x: (dist(x.x, x.y, s.x, s.y), x.id))
+        stage = _best_stage(stages, s)
         d = dist(stage.x, stage.y, s.x, s.y)
         # a stage with a farcaster or warp tunnel (G-24) if it is nearly as close
         ported = [x for x in stages if ("FP" in x.artifacts or "WT" in x.artifacts)
@@ -910,14 +943,17 @@ def _gather(w, plan, m, s, stage) -> bool:
         if (sh.x, sh.y) != (stage.x, stage.y):
             plan.add("MS", "join the war fleet", ship=sh.number, system=stage.name)
         plan.busy.add(sh.number)
-    # transports
+    # transports: only those near the stage (A-13, Dave 2026-12-18: in 16 bot games, missions
+    # spent 24% of their gathering turns waiting for transports claimed from across the map and
+    # 33% short of transport room at the stage); the rest are built at the stage
     tcap = sum(_ship(w, n).st.cargo for n in m["transports"])
-    for sh in w.ships:
+    for sh in sorted(w.ships, key=lambda x: (dist(x.x, x.y, stage.x, stage.y), x.number)):
         if tcap >= m["troops"]:
             break
         if sh.st.cargo > 0 and sh.st.attack == 0 and sh.fleet is None and \
                 sh.number not in plan.busy and sh.number not in busy and sh.order == "STAND" \
-                and str(sh.number) not in w.mem["claims"] and plan.free_points(sh) == sh.st.cargo:
+                and str(sh.number) not in w.mem["claims"] and plan.free_points(sh) == sh.st.cargo \
+                and turns_to(sh.st.move, dist(sh.x, sh.y, stage.x, stage.y)) <= TRANSPORT_REACH:
             m["transports"].append(sh.number)
             tcap += sh.st.cargo
             if (sh.x, sh.y) != (stage.x, stage.y):
@@ -925,11 +961,12 @@ def _gather(w, plan, m, s, stage) -> bool:
                          system=stage.name)
             plan.busy.add(sh.number)
     ground_ok = m.get("space", 1.0) >= 0.6     # troops only once space looks winnable
-    for _ in range(2 if ground_ok else 0):
-        if tcap >= m["troops"] or not plan.build_ship(stage, "T", "F", "RD", "assault transport",
+    tcode = "MT" if w.has_tech(SHIP_TYPES["MT"].tech) else "T"
+    for _ in range(TRANSPORT_BUILDS if ground_ok else 0):
+        if tcap >= m["troops"] or not plan.build_ship(stage, tcode, "F", "RD", "assault transport",
                                                        res, purpose="war"):
             break
-        tcap += SHIP_TYPES["T"].cargo
+        tcap += SHIP_TYPES[tcode].cargo
     def _ground_here():
         return [t for t in w.troops if t.system == stage.id and t.ship is None and t.type != "M"
                 and t.number not in plan.moved_troops]       # (another fleet may load some)

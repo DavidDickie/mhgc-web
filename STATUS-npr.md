@@ -592,3 +592,33 @@ Head to head (8 games, seeds 1-4 each way, 4 new and 4 old bots a game): new bot
 
 ### Tests
 `tests/test_npr_ctt_proximity.py` (10): the engine's trade income is 25% of the system's EU and the bot's estimate is in range, the bot converts on arrival and remembers the route; builds a trade transport only for a worthwhile route (not without the tech, at war, with a route already, or for a tiny colony); sends an idle transport, the 50% cap shared; tech 21 is worth more with routes to set up; proximity war within one move (not out of reach, not unarmed, a fleet at its slowest ship's speed), not on allies, at war (no second DW) or at their own world; no peace while they stay, peace again once they have gone, and our warships keep out of a race we make peace with; the turn of grace; `races_near`/`path_provokes` and a warship sent back to base; no trade offer to a race with warships within one move. `test_npr_units.test_peace_when_overmatched_or_asked` now puts the enemy fleet out of one move.
+
+## 2026-12-18: war fleet stages, peace while losing, governor review (DECISIONS A-13, A-14, A-15)
+
+After Dave's Test3 game at T57 (`~/mhgc/work/analysis/7ab6a76a-t57`): board full by T20, 6 bot captures in 57 turns, Freepeople's 75 warships never launched, Porkines stuck in a proximity war with Dave, Boviners' governors at Management 29-36.
+
+### Diagnosis (`~/mhgc/work/npr-fix/diag/`: `gather_stats.py`, `build_fail.py`, `why_gather.py`)
+16 all-bot games (sizes 8 and 9, seeds 1-8, 70 turns), 2,282 bot-turns in the gathering state: transport room at the stage below the troop target 33%, transports on the way 24%, troops short 12%, no warship at the stage 9%, launched 7%. Builds at the stage failed on its own IU stock (transports 489, troops ~1,000) at mostly class-1 starports. After A-13: transport IU failures 302, troop failures 620. A first attempt by a background agent (widen warship reach, allied paths, second mission, governor rewrite) broke 88 tests and was discarded (`~/mhgc/work/npr-fix/agent_attempt/`).
+
+### Measurements (`~/mhgc/work/npr-fix/runs/`, `run_h2h.sh`, `score.py`, `score_human.py`; `pre_root/` = the tree before)
+Head to head, new bot vs old bot (`--mode h2h --old pre_root/.../npr`, both seatings), sizes 8 and 9, seeds 1-20: 80 games, 340 seats a side. Null run (identical bots): per-game VP difference sd 10.8, se 1.2.
+
+| Run | VP new / old | per-game diff (se) | Captures | Launched | Aborted | NNP | Gov. MGMT | Top seats | Wins |
+|---|---|---|---|---|---|---|---|---|---|
+| A-15 only, 70 turns | 66.9 / 65.1 | +1.8 (1.2) | 0.73 / 0.73 | 1.10 / 1.09 | 0.94 / 0.93 | 3884 / 3655 | 80 / 71 | 41 / 39 | |
+| + A-14, 70 | 66.6 / 65.4 | +1.2 (1.1) | 0.73 / 0.75 | | | 3858 / 3716 | | 49 / 31 | |
+| + A-13 transports, 70 | 66.8 / 65.3 | +1.5 (1.1) | 0.81 / 0.74 | 1.19 / 1.10 | 0.87 / 0.89 | | | | |
+| + A-13 stages (final), 70 | 67.2 / 65.0 | +2.3 (1.2) | 0.84 / 0.70 | 1.33 / 1.06 | 0.68 / 0.95 | 3955 / 3725 | 80 / 72 | 45 / 35 | |
+| (dropped) + 2nd mission | 66.7 / 64.6 | +2.1 (1.2) | 0.95 / 0.73 | 1.41 / 1.06 | | | | | |
+| (dropped) + reach 4/5 | 66.4 / 64.8 | +1.6 (1.1) | 0.84 / 0.82 | | | | | | |
+| final, 100 turns | 79.0 / 76.4 | +2.5 (1.2) | 0.98 / 0.87 | 1.50 / 1.26 | 0.82 / 1.09 | 4614 / 4297 | 81 / 71 | 43 / 37 | 45 / 35 |
+
+Against the baseline human seat (`--mode human --accept-peace`, 40 games, 100 turns; the baseline is weak, last in every game, so this checks the mechanics only): bot wars with the human last 9.5 turns (was 11.4); bot systems lost to it 0.10 a game (was 0.38). Time per turn 0.35 s (was 0.33). Rejections unchanged (`test_sizes`).
+
+On Test3's T57 state the new bot retires Boviners' four weak governors (PLOI) and Porkines offers Dave peace (EWA) with his warships still near.
+
+### Tests
+`tests/test_npr_a13_a15.py` (9): peace offered when beaten with ships near, still blocked when not; no proximity war during the yield, A-12 again after; the yield set only by a peace made while beaten; a governor below 50 goes on ice, a high-Social one on an unhappy world stays; new governors to the biggest producer, Social alone no longer enough; the best-equipped stage near the front; only nearby transports join. 642 pass.
+
+### A-16 (same day): a second war fleet for aggressive bots
+Dave: "Some warlike bots are ok." The second-mission variant, for aggressive bots only (`war.mission_cap`). Runs `runs/a16` (70 turns) and `runs/a16-100` (100 turns), 80 h2h games each vs `pre_root`: VP new/old 66.9/64.8 (+2.0, se 1.2) and 78.8/76.3 (+2.4, se 1.3), wins at 100 turns 42/38; aggressive bots: captures 1.06 (70) and 1.27 (100) a game against 1.01 and 1.21 without A-16, first place 13 vs 11 seats. Builders and opportunists unchanged. Test `test_an_aggressive_bot_may_gather_a_second_fleet_once_the_first_has_set_out`; 643 pass.

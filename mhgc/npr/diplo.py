@@ -139,6 +139,8 @@ def learn(w) -> None:
             r["griev"] = min(r["griev"], w.persona["war_at"] * 0.5)
             r.pop("started", None)
             r["peace_t"] = turn                  # a truce: no war of our choosing for a while
+            if turn - r.get("beaten_t", -99) <= 3:
+                r["yield_until"] = turn + YIELD_TURNS   # we sued for peace while losing (A-14)
             mem["stats"]["peace"] += 1
             log(mem, turn, "peace", race=rid)
 
@@ -204,6 +206,11 @@ def weary_words(w, rng, strong: bool) -> str:
 
 
 PROXIMITY_GRACE = 1         # turns after a peace in which ships near us are let leave
+# A-14 (Dave 2026-12-18; Porkines in Test3 were at war with a stronger Dave for 19 turns, peace
+# blocked 14 times by his nearby warships, and lost 3 of 7 systems): a bot that is losing a war
+# may make peace while the enemy's warships are near, and after such a peace it doesn't declare
+# a proximity war on that race again for YIELD_TURNS turns.
+YIELD_TURNS = 15
 
 
 PROXIMITY_WORDS = (
@@ -305,7 +312,8 @@ def plan(w, plan_, rng) -> None:
         stance = w.stance(rid)
         intr = close.get(rid, [])
         if intr and not w.at_war(rid) and not w.allied(rid) and \
-                w.turn - r.get("peace_t", -99) <= PROXIMITY_GRACE:
+                (w.turn - r.get("peace_t", -99) <= PROXIMITY_GRACE or
+                 w.turn <= r.get("yield_until", -1)):
             # the peace was made last turn: their ships get a turn to leave
             note("proximity_grace", race=rid, ships=[c.number for c in intr])
         elif intr and not w.at_war(rid) and not w.allied(rid):
@@ -364,16 +372,19 @@ def plan(w, plan_, rng) -> None:
             # a bot that is weary of a war takes a request for peace whatever its grudge
             take = asked and (r["griev"] < p["war_at"] * 1.5 or weary)
             reoffer = weary and w.turn >= r.get("weary_next", -1)
-            if intr:
+            beaten = overmatched or losing or r.get("w_lost", 0) > 0 or (weary and strong)
+            if beaten:
+                r["beaten_t"] = w.turn
+            if intr and not beaten:
                 # their warships are still within one move of our worlds (A-12): no peace
                 # offer, no EWA (so no peace-then-war loop); the normal logic resumes once
-                # they have gone
+                # they have gone.  A losing bot sues for peace anyway (A-14).
                 note("peace_blocked", race=rid, ships=[c.number for c in intr])
                 if weary:
                     r["weary_next"] = min(r.get("weary_next", w.turn), w.turn + 1)
                 continue
             if (not weary and r["peace_offer"] < w.turn and
-                    (overmatched or losing or take or quiet >= 7 or settled or unpaid)) or reoffer:
+                    (beaten or take or quiet >= 7 or settled or unpaid)) or reoffer:
                 r["peace_offer"] = w.turn + 3
                 if weary:
                     r["weary_next"] = w.turn + WEARY_REOFFER

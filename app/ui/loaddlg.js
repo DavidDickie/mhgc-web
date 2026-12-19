@@ -10,7 +10,7 @@
 "use strict";
 import { S, el, clear, fmt, toast, canOrder, troopName, xy } from "./core.js";
 import { saveDraft, rowToDict } from "./orders.js";
-import { knownSystems, findOwnFleet } from "./world.js";
+import { knownSystems, findOwnFleet, placeName } from "./world.js";
 import { replay, lastUnload } from "./cargoplan.js";
 
 const UNITS = 20;                 // AU/IU per cargo point (constants.CARGO_UNITS_PER_POINT)
@@ -36,6 +36,15 @@ function carriers(target) {
   const f = findOwnFleet(target.id);
   if (!f) return [];
   return S.view.ships.filter(s => f.ships.includes(s.number) && s.x === f.x && s.y === f.y && (s.cargo_capacity || 0) > 0);
+}
+
+// Why a fleet has no cargo ships to load or unload here (W-35, Dave 2026-12-16): AF adds a ship
+// from anywhere and it flies to catch up, so a member can be in the fleet but not on its square.
+export function noCargoHere(name, f, verb) {
+  const away = f ? S.view.ships.filter(s => f.ships.includes(s.number) && (s.cargo_capacity || 0) > 0 && (s.x !== f.x || s.y !== f.y)) : [];
+  if (!away.length) return `Fleet ${name} has no ships with cargo room here.`;
+  const list = away.map(s => `${s.number} (at ${placeName(s.x, s.y)})`).join(", ");
+  return `Fleet ${name}'s cargo ship${away.length === 1 ? "" : "s"} ${list} ${away.length === 1 ? "isn't" : "aren't"} with the fleet at ${placeName(f.x, f.y)} yet, so ${away.length === 1 ? "it" : "they"} can't ${verb} there this turn. Fleet members catch up during movement.`;
 }
 
 // draft orders that load this carrier: [index, dict]
@@ -68,7 +77,7 @@ export function openLoad(target) {
   ensure();
   const ships = carriers(target);
   const where = target.kind === "ship" ? ships[0] : findOwnFleet(target.id);
-  if (!where || !ships.length) { toast(target.kind === "fleet" ? `Fleet ${target.id} has no ships with cargo room here.` : "No such ship.", "error"); return; }
+  if (!where || !ships.length) { toast(target.kind === "fleet" ? noCargoHere(target.id, where, "load") : "No such ship.", "error", 8000); return; }
   const sys = S.view.systems.find(s => s.x === where.x && s.y === where.y);
   const label = target.kind === "ship" ? `ship ${target.id} (${ships[0].class})` : `fleet ${target.id} (${ships.length} cargo ship${ships.length === 1 ? "" : "s"} here)`;
   if (!sys) { toast(`${label[0].toUpperCase()}${label.slice(1)} isn't at one of your systems: loading needs your own system.`, "error", 6000); return; }
@@ -192,7 +201,7 @@ export function openUnload(target) {
     : (() => { const f = findOwnFleet(target.id); return f ? S.view.ships.filter(s => f.ships.includes(s.number) && s.x === f.x && s.y === f.y) : []; })();
   const ships = all.filter(s => (s.cargo_capacity || 0) > 0);
   const label = target.kind === "ship" ? `ship ${target.id}${ships[0] ? ` (${ships[0].class})` : ""}` : `fleet ${target.id}`;
-  if (!ships.length) { toast(`${label} has no cargo ships here.`, "error"); return; }
+  if (!ships.length) { toast(target.kind === "fleet" ? noCargoHere(target.id, findOwnFleet(target.id), "unload") : `${label} has no cargo ships here.`, "error", 8000); return; }
   const at = ships[0];
   const known = knownSystems().find(s => s.x === at.x && s.y === at.y);
   if (!known) { toast(`${label[0].toUpperCase()}${label.slice(1)} isn't at a system.`, "error"); return; }

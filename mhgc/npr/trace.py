@@ -76,6 +76,7 @@ REASONS = {
     "counter-intelligence on a threatened system": "spy.counter_intel",
     "an admiral for the war fleet": "leader.admiral",
     "a governor for a big system": "leader.governor",
+    "a governor who now costs output": "leader.retire_governor",
     "name our new world": "naming.rename",
     "offer to end the war": "diplo.peace_ewa",
     "end the alliance": "diplo.end_alliance",

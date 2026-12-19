@@ -1263,6 +1263,8 @@ Classic code: `AF [fleet name] [ship number] [optional additional ship numbers]`
 
 You may specify up to ten ships per AF order.
 
+A ship can be added from anywhere. It joins the fleet at once, then flies to the fleet's square during movement at its own speed, so it may take a turn or more to catch up. Until it gets there it can't load or unload with the fleet (FL, FU, FLOCT), and the fleet's panel lists it under "Not with the fleet".
+
 Example to add ships 34, 877 and 134 to fleet TaskForce_12:
 
 ```

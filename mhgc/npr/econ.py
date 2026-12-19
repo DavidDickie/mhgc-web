@@ -321,12 +321,30 @@ def _artifact_gains(w, s):
     return [(k, g) for k, g in out if k not in a and w.has_tech(ARTIFACTS[k].tech)]
 
 
+GOV_NEUTRAL = 50          # a governor's production factor is 0.5 + mgmt/100: below 50 it costs output
+GOV_UNHAPPY = 0.45        # ... but a high-Social one is kept where the people are this unhappy
+GOV_SOCIAL = 70
+
+
 def leaders(w, plan, admiral_fleet: str | None) -> None:
+    """Governors and the war fleet's admiral.  A-15 (Dave 2026-12-18): leaders' ratings fall with
+    age (engine/leaders.py), so a governor posted at 60+ can end up cutting its world's output
+    (Boviners in Test3 T57: four governors at Management 29-36 on worlds of 10-15 pop).  Such a
+    governor goes on ice (PLOI), unless it is a high-Social one on an unhappy world; new governors
+    go to the worlds that produce most, and Social alone no longer posts a poor manager."""
+    for ld in w.leaders:
+        if ld.status != "posted" or ld.system is None or ld.mgmt >= GOV_NEUTRAL:
+            continue
+        s = next((x for x in w.populated if x.id == ld.system), None)
+        if s is not None and s.happy < GOV_UNHAPPY and ld.social >= GOV_SOCIAL:
+            continue
+        plan.add("PLOI", "a governor who now costs output", leader=ld.name)
+        ld.status, ld.system = "ice", None          # (our model of it, for the posting below)
     free = sorted((ld for ld in w.leaders if ld.status == "limbo"),
                   key=lambda ld: (-ld.mgmt, ld.id))
     governed = {ld.system for ld in w.leaders if ld.system is not None}
     cands = sorted((s for s in w.populated if s.id not in governed and s.pop >= 3
-                    and s.status == K.NORMAL), key=lambda s: (-s.pop, s.id))
+                    and s.status == K.NORMAL), key=lambda s: (-production(w, s), s.id))
     for ld in free:
         if admiral_fleet and ld.combat >= 70 and ld.combat >= ld.mgmt:
             if not any(x.fleet == admiral_fleet for x in w.leaders):
@@ -334,7 +352,7 @@ def leaders(w, plan, admiral_fleet: str | None) -> None:
                          fleet=admiral_fleet)
                 admiral_fleet = None
                 continue
-        if cands and (ld.mgmt > 55 or ld.social > 70):
+        if cands and (ld.mgmt > 55 or (ld.social > GOV_SOCIAL and ld.mgmt >= GOV_NEUTRAL)):
             s = cands.pop(0)
             plan.add("ML", "a governor for a big system", leader=ld.name, system=s.name)
 
